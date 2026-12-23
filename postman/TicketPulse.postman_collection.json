@@ -1,0 +1,1641 @@
+{
+  "info": {
+    "_postman_id": "ticketpulse-api-suite",
+    "name": "TicketPulse API Exam Suite",
+    "description": "Behavior-driven TicketPulse API tests",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 - Health & Root",
+      "item": [
+        {
+          "name": "GET API Root",
+          "request": {
+            "method": "GET",
+            "url": "{{serverUrl}}/"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content', function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json(); pm.test('success boolean', function(){pm.expect(body.success).to.be.a('boolean');pm.expect(body.success).to.eql(true);});",
+                  "pm.test('API metadata', function(){pm.expect(body.data.name).to.eql('TicketPulse API');pm.expect(body.data.version).to.eql('1.0.0');pm.expect(body.data.status).to.eql('running');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Health",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200', function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content', function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json(); pm.test('success boolean', function(){pm.expect(body.success).to.be.a('boolean');pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Database connected', function(){pm.expect(body.data.status).to.eql('ok');pm.expect(body.data.database).to.eql('connected');pm.expect(body.data.uptime).to.be.a('number');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Nonexistent Route",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/nonexistent-route"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404', function(){pm.response.to.have.status(404);});",
+                  "pm.test('JSON content', function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json(); pm.test('success boolean', function(){pm.expect(body.success).to.be.a('boolean');pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Not-found message', function(){pm.expect(body.message).to.include('Route not found');});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 - Auth (Happy Path & Edge Cases)",
+      "item": [
+        {
+          "name": "Register New User",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.environment.set('randomEmail','postman'+Date.now()+'@ticketpulse.com');"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201',function(){pm.response.to.have.status(201);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Role forced to user',function(){pm.expect(body.data.user.role).to.eql('user');pm.expect(body.data.user.password).to.not.exist;pm.expect(body.data.token).to.exist;});",
+                  "pm.environment.set('user2Token',body.data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Postman User\",\n  \"email\": \"{{randomEmail}}\",\n  \"password\": \"postman123\",\n  \"role\": \"admin\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Register Duplicate Email",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Duplicate User\",\n  \"email\": \"user@ticketpulse.com\",\n  \"password\": \"user123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 409',function(){pm.response.to.have.status(409);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Duplicate message',function(){pm.expect(body.message).to.eql('Email already registered');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Register Short Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/register",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Short Password\",\n  \"email\": \"short{{$timestamp}}@ticketpulse.com\",\n  \"password\": \"123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Password key field',function(){pm.expect(body.message).to.include('Password');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login Wrong Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@ticketpulse.com\",\n  \"password\": \"wrongpassword\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401',function(){pm.response.to.have.status(401);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Invalid credentials message',function(){pm.expect(body.message).to.eql('Invalid email or password');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Regular User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"user@ticketpulse.com\",\n  \"password\": \"user123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Login fields',function(){pm.expect(body.data.token).to.exist;pm.expect(body.data.user.role).to.eql('user');pm.expect(body.data.user.password).to.not.exist;});",
+                  "pm.environment.set('userToken',body.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as Admin",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@ticketpulse.com\",\n  \"password\": \"admin123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Admin login',function(){pm.expect(body.data.token).to.exist;pm.expect(body.data.user.role).to.eql('admin');pm.expect(body.data.user.password).to.not.exist;});",
+                  "pm.environment.set('adminToken',body.data.token);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Current Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Profile fields',function(){pm.expect(body.data.email).to.eql('user@ticketpulse.com');pm.expect(body.data.password).to.not.exist;});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Profile Without Token",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401',function(){pm.response.to.have.status(401);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Profile With Invalid JWT",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid.jwt.token"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401',function(){pm.response.to.have.status(401);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('JWT message',function(){pm.expect(body.message).to.eql('Invalid or expired token');});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 - Public Events (Querying, Filtering & Error Cases)",
+      "item": [
+        {
+          "name": "Get All Events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Events array',function(){pm.expect(body.data).to.be.an('array');pm.expect(body.data.length).to.be.above(0);});",
+                  "pm.environment.set('eventId',body.data[0]._id);pm.environment.set('initialSeats',body.data[0].availableSeats);",
+                  "const low=body.data.find(e=>e.availableSeats===3);pm.test('Low seat event',function(){pm.expect(low).to.exist;});if(low)pm.environment.set('lowSeatEventId',low._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Search Events by Keyword",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events?search=Live"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Search data',function(){pm.expect(body.data).to.be.an('array');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter by Category & Max Price",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events?category=Concert&maxPrice=150"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Filter values',function(){body.data.forEach(e=>{pm.expect(e.category).to.eql('Concert');pm.expect(e.price).to.at.most(150);});});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Sort & Paginate Events",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events?sort=price_asc&page=1&limit=3"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Pagination and sorting',function(){pm.expect(body.data).to.be.an('array');pm.expect(body.data.length).to.be.at.most(3);pm.expect(body.meta.page).to.eql(1);pm.expect(body.meta.limit).to.eql(3);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Single Event",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events/{{eventId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Event data',function(){pm.expect(body.data._id).to.eql(pm.environment.get('eventId'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Event with Invalid ObjectId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events/not-a-valid-id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Invalid ID message',function(){pm.expect(body.message).to.eql('Invalid ID format');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Nonexistent Valid ObjectId",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events/507f1f77bcf86cd799439011"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404',function(){pm.response.to.have.status(404);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Not found',function(){pm.expect(body.message).to.eql('Event not found');});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 - User Bookings & Seat Lifecycle",
+      "item": [
+        {
+          "name": "Reject Booking Without Token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"eventId\": \"{{eventId}}\", \"quantity\": 1 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401',function(){pm.response.to.have.status(401);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Empty Items Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Invalid Quantity",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"eventId\": \"{{eventId}}\", \"quantity\": 0 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Quantity message',function(){pm.expect(body.message).to.include('Quantity');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Overbooking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"eventId\": \"{{lowSeatEventId}}\", \"quantity\": 10 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Overbooking message',function(){pm.expect(body.message).to.include('Only 3');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Valid Booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"items\": [{ \"eventId\": \"{{eventId}}\", \"quantity\": 2, \"price\": 0.01, \"total\": 0.01 }]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201',function(){pm.response.to.have.status(201);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Ticket and booking fields',function(){pm.expect(body.data.ticketCode).to.match(/^TP-/);pm.expect(body.data.items).to.be.an('array');pm.expect(body.data.items[0].quantity).to.eql(2);pm.expect(body.data.total).to.eql(body.data.items[0].price*2);});",
+                  "pm.environment.set('bookingId',body.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Seats Decremented",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events/{{eventId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Two seats decremented',function(){pm.expect(body.data.availableSeats).to.eql(Number(pm.environment.get('initialSeats'))-2);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get My Bookings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/my"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Includes created booking',function(){pm.expect(body.data.some(b=>b._id===pm.environment.get('bookingId'))).to.eql(true);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get Single Booking as Owner",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Booking id',function(){pm.expect(body.data._id).to.eql(pm.environment.get('bookingId'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another User Cannot View Booking",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403',function(){pm.response.to.have.status(403);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Another User Cannot Cancel Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{user2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403',function(){pm.response.to.have.status(403);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Cancel Own Booking",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Cancelled status',function(){pm.expect(body.data.status).to.eql('cancelled');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Double Cancellation",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/cancel"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Already cancelled',function(){pm.expect(body.message).to.include('already cancelled');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Seats Restored",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events/{{eventId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Seats restored',function(){pm.expect(body.data.availableSeats).to.eql(Number(pm.environment.get('initialSeats')));});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 - RBAC Guards & Admin CRUD",
+      "item": [
+        {
+          "name": "Regular User Blocked From Creating Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Forbidden\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403',function(){pm.response.to.have.status(403);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Regular User Blocked From Viewing All Bookings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 403',function(){pm.response.to.have.status(403);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Create Event Validation Failure",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Missing Fields\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Create Event",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Postman Showcase {{$timestamp}}\",\n  \"artistOrHost\": \"Postman Artists\",\n  \"category\": \"Concert\",\n  \"city\": \"Denver\",\n  \"venue\": \"Red Rocks\",\n  \"eventDate\": \"2027-08-12T20:00:00Z\",\n  \"price\": 75,\n  \"description\": \"A temporary Postman-created event.\",\n  \"totalSeats\": 100,\n  \"poster\": \"https://images.unsplash.com/photo-1506157786151-b8491531f063?auto=format&fit=crop&w=900&q=80\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 201',function(){pm.response.to.have.status(201);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Created event fields',function(){pm.expect(body.data._id).to.exist;pm.expect(body.data.availableSeats).to.eql(body.data.totalSeats);});",
+                  "pm.environment.set('createdEventId',body.data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Update Event",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events/{{createdEventId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 80,\n  \"description\": \"Updated by Postman admin workflow.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Updated fields',function(){pm.expect(body.data.price).to.eql(80);pm.expect(body.data.description).to.eql('Updated by Postman admin workflow.');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Update Event Invalid Price",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events/{{createdEventId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": -50\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Negative price rejected',function(){pm.expect(body.message).to.include('non-negative');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin View All Bookings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Bookings array',function(){pm.expect(body.data).to.be.an('array');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Delete Created Event",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events/{{createdEventId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('Deleted id confirmation',function(){pm.expect(body.data._id).to.eql(pm.environment.get('createdEventId'));});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Verify Deleted Event Returns 404",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events/{{createdEventId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 404',function(){pm.response.to.have.status(404);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Deleted event missing',function(){pm.expect(body.message).to.eql('Event not found');});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 - Validation & Security Edge Cases",
+      "item": [
+        {
+          "name": "Reject Login Without Credentials",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Malformed JSON",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"email\":",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});",
+                  "pm.test('Malformed JSON message',function(){pm.expect(body.message).to.eql('Invalid JSON payload');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Invalid Booking ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{userToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/not-a-valid-id"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reject Invalid Event Update ID",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/events/not-a-valid-id",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"price\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 400',function(){pm.response.to.have.status(400);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 - Cleanup Verification",
+      "item": [
+        {
+          "name": "Collection Cleanup Check",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/events"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.eql(true);});",
+                  "pm.test('No temporary event remains',function(){pm.expect(body.data.some(e=>e._id===pm.environment.get('createdEventId'))).to.eql(false);});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "08 - Added Profile, Analytics & Status Endpoints",
+      "item": [
+        {
+          "name": "Update Current User Name",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/me",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\": \"Postman Updated User\", \"email\": \"admin@ticketpulse.com\", \"role\": \"admin\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});",
+                  "pm.test('Name updated',function(){pm.expect(pm.response.json().data.name).to.be.a('string');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change Password Wrong Current",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/change-password",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"currentPassword\": \"wrong\", \"newPassword\": \"newpass123\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 401',function(){pm.response.to.have.status(401);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Admin Users",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/auth/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});",
+                  "pm.test('Users array',function(){pm.expect(pm.response.json().data).to.be.an('array');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Filter Available Events",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/events?availableOnly=true"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});",
+                  "pm.test('Available-event filter data',function(){pm.expect(pm.response.json().data).to.be.an('array');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Booking Stats",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/stats"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});",
+                  "pm.test('Stats fields',function(){const d=pm.response.json().data;pm.expect(d.bookingCountsByStatus).to.exist;pm.expect(d.totalTicketsSold).to.be.a('number');pm.expect(d.totalRevenue).to.be.a('number');});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Lookup Booking by Code",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/code/TP-SEED-CONFIRMED"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});",
+                  "pm.test('Seed booking code',function(){pm.expect(pm.response.json().data.ticketCode).to.eql('TP-SEED-CONFIRMED');});",
+                  "pm.environment.set('seedBookingId',pm.response.json().data._id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Admin Change Booking to Checked In",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/bookings/{{seedBookingId}}/status",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"status\": \"checked_in\"}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200',function(){pm.response.to.have.status(200);});",
+                  "pm.test('JSON content',function(){pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');});",
+                  "const body=pm.response.json();pm.test('success boolean',function(){pm.expect(body.success).to.be.a('boolean');});",
+                  "pm.test('Checked-in status',function(){pm.expect(pm.response.json().data.status).to.eql('checked_in');});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
