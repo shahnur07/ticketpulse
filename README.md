@@ -1,6 +1,6 @@
 # TicketPulse
 
-TicketPulse is a MERN event discovery and ticket-booking app. The Express API runs on port `3000`; during development, Vite serves the React client on port `5173`.
+TicketPulse is a MERN event discovery and ticket-booking app. The main app URL is `http://localhost:3000`. Port `5173` is optional and is available only while Vite's development server is running.
 
 ## Requirements
 
@@ -34,9 +34,9 @@ npm start
 
 The root URL serves the built client when available. API metadata is at `http://localhost:3000/api`, and database health is at `http://localhost:3000/api/health`.
 
-### Start the client for development
+### Optional: run the client with Vite
 
-Open a second terminal at the repository root:
+If you want Vite hot reload, first keep the backend running on port `3000`, then open a second terminal at the repository root and run:
 
 ```bash
 cd client
@@ -44,7 +44,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. The client sends API requests to `http://localhost:3000/api`.
+Vite prints its local URL when it starts; with the checked-in config, open `http://localhost:5173`. If `npm run dev` is not running, nothing will be served on port `5173`. The client sends API requests to `http://localhost:3000/api`.
 
 To serve the client build from Express instead, build it once:
 
@@ -54,7 +54,7 @@ npm install
 npm run build
 ```
 
-Then open `http://localhost:3000` while the server is running.
+Then open `http://localhost:3000` while the server is running. This is the normal way to use the frontend without keeping a separate Vite process running.
 
 ### Environment variables
 
